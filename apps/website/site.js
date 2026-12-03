@@ -23,11 +23,12 @@
 
   // The menu names whoever is on the page.
   let characterName = 'Clawd';
+  const shown = () => (window.Clawd?.isShown ? window.Clawd.isShown() : !root.hasAttribute('data-hidden'));
   const labelToggle = () => {
-    toggle.textContent = `${root.hasAttribute('data-hidden') ? 'Show' : 'Hide'} ${characterName}`;
+    toggle.textContent = `${shown() ? 'Hide' : 'Show'} ${characterName}`;
   };
   toggle.addEventListener('click', () => {
-    root.toggleAttribute('data-hidden');
+    if (window.Clawd?.toggleVisible) window.Clawd.toggleVisible(); else root.toggleAttribute('data-hidden');
     labelToggle();
     setOpen(false);
   });

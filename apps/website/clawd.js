@@ -15,6 +15,7 @@
   const SHORT_ACT_FRAMES = 40;         // acts shorter than this play twice
   const TELEPORT_CHANCE = 0.25;
   const GRAVITY = 2400;                // px per second squared, the same fall as the app's entrance
+  const EXIT_APPROACH = 0.75;          // character-widths: from further off the light, they pop to its edge
   // These three live beside the acts folder rather than in it.
   const TOP_LEVEL = new Set(['walking', 'waving', 'looking']);
 
@@ -242,8 +243,8 @@
       let falling = 0;
       let last = performance.now();
       function step(now) {
-        // A newer character's entrance has taken over the floor.
-        if (mine !== session) { resolve(); return; }
+        // A newer character's entrance has taken over the floor, or Hide was chosen mid-fall.
+        if (mine !== session || leaving) { resolve(); return; }
         falling += Math.min(now - last, 50) / 1000;
         last = now;
         lift = Math.max(0, top - 0.5 * GRAVITY * falling * falling);
@@ -252,10 +253,10 @@
       }
       requestAnimationFrame(step);
       // Frames pause in a background tab; he still lands.
-      setTimeout(() => { if (mine === session) { lift = 0; place(); } resolve(); }, 1500);
+      setTimeout(() => { if (mine === session && !leaving) { lift = 0; place(); } resolve(); }, 1500);
     });
     const wave = await waving;
-    if (mine !== session) return;
+    if (mine !== session || leaving) return;
     if (wave) {
       announce('waving');
       show(wave);
@@ -264,22 +265,109 @@
         new Promise(resolve => setTimeout(resolve, 3000)),
       ]);
     }
-    if (mine !== session) return;
+    if (mine !== session || leaving) return;
     show(walking, { still: character.standingFrame });
     if (spotlight) delete spotlight.dataset.on;
     await new Promise(resolve => setTimeout(resolve, 700));
   }
 
+  // Hide, as the app does it: the entrance played backwards. The light comes on at the middle of
+  // the floor, they walk into it, wave goodbye, and are lifted off the top before it goes out.
+  // Resolves true once they're gone; false if Show (or anything else) cut it short.
+  async function exit(walking) {
+    const mine = generation;
+    const spotlight = document.getElementById('spotlight');
+    const waving = fetchAct('waving');
+    const centre = Math.round(maxX() / 2);
+    if (spotlight) {
+      spotlight.style.left = `${centre + width() / 2}px`;
+      spotlight.dataset.on = '';
+    }
+
+    const approach = width() * EXIT_APPROACH;
+    if (Math.abs(x - centre) > approach) {
+      await pop(false);
+      if (generation !== mine) return false;
+      x = Math.min(Math.max(x < centre ? centre - approach : centre + approach, 0), maxX());
+      dir = x < centre ? 1 : -1;
+      place();
+      show(walking, { still: character.standingFrame });
+      await pop(true);
+      if (generation !== mine) return false;
+    }
+    if (x !== centre) await walkTo(walking, centre);
+    if (generation !== mine) return false;
+
+    dir = 1;
+    place();
+    const wave = await unlessInterrupted(waving);
+    if (generation !== mine) return false;
+    if (wave) {
+      announce('waving');
+      show(wave);
+      await Promise.race([
+        new Promise(resolve => wave.anim.addEventListener('complete', resolve, { once: true })),
+        new Promise(resolve => setTimeout(resolve, 3000)),
+        interrupted(),
+      ]);
+      if (generation !== mine) return false;
+    }
+    show(walking, { still: character.standingFrame });
+
+    const gone = innerHeight;
+    await Promise.race([
+      new Promise(resolve => {
+        let rising = 0;
+        let last = performance.now();
+        function step(now) {
+          if (generation !== mine) { resolve(); return; }
+          rising += Math.min(now - last, 50) / 1000;
+          last = now;
+          lift = Math.min(gone, 0.5 * GRAVITY * rising * rising);
+          place();
+          if (lift >= gone) resolve(); else requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+        // Frames pause in a background tab; they still leave.
+        setTimeout(() => { if (generation === mine) { lift = gone; place(); } resolve(); }, 1500);
+      }),
+      interrupted(),
+    ]);
+    if (generation !== mine) return false;
+    if (spotlight) delete spotlight.dataset.on;
+    await pause(700);
+    return generation === mine;
+  }
+
   let walksFirst = true; // after the entrance their first move is a walk from where they landed
+  let leaving = false;   // Hide was chosen and they're making their exit
   // Each character gets a session; switching starts a new one and the old routine stops.
   let session = 0;
   async function run(walking, mySession) {
     await entrance(walking, mySession);
+    let returning = false; // shown again after being hidden: they come back down through the light
     for (;;) {
       if (mySession !== session) return;
+      if (leaving) {
+        const gone = await exit(walking);
+        if (mySession !== session) return;
+        const spotlight = document.getElementById('spotlight');
+        if (spotlight) delete spotlight.dataset.on;
+        if (gone && leaving) {
+          leaving = false;
+          root.setAttribute('data-hidden', '');
+        }
+        continue;
+      }
+      if (root.hasAttribute('data-hidden')) { returning = true; await interrupted(); continue; }
+      if (returning) {
+        returning = false;
+        walksFirst = true;
+        await entrance(walking, mySession);
+        continue;
+      }
       const mine = generation;
       backToFloor();
-      if (root.hasAttribute('data-hidden')) { await interrupted(); continue; }
 
       const name = nextAct();
       const loading = fetchAct(name); // downloads while he walks
@@ -346,6 +434,7 @@
     current = null;
     queue = [];
     walksFirst = true;
+    leaving = false;
     character = next;
     api.character = next.id;
     return ready('walking').then(walking => {
@@ -356,6 +445,16 @@
       return true;
     }, () => false);
   }
+
+  // The menu's Hide and Show. Without a live routine (reduced motion, still loading, no animations)
+  // they simply vanish and reappear.
+  api.toggleVisible = () => {
+    if (reducedMotion || !walkingNow || !api.live) { root.toggleAttribute('data-hidden'); return; }
+    if (leaving) { leaving = false; interrupt(); }          // Show mid-exit calls it off
+    else if (root.hasAttribute('data-hidden')) root.removeAttribute('data-hidden');
+    else { leaving = true; interrupt(); }
+  };
+  api.isShown = () => !root.hasAttribute('data-hidden') && !leaving;
 
   api.setCharacter = async entry => {
     const next = castMember(entry);
