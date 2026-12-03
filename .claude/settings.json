@@ -1,0 +1,13 @@
+{
+  "enabledPlugins": {
+    "aseprite@aseprite-ai-artist": true
+  },
+  "extraKnownMarketplaces": {
+    "aseprite-ai-artist": {
+      "source": {
+        "source": "github",
+        "repo": "with-pebbly/aseprite-ai-artist"
+      }
+    }
+  }
+}
