@@ -9,6 +9,7 @@ public final class AgentListener {
     private let visitors: Visitors?
     private let openLink: @MainActor (URL, String) -> Void
     private let goTo: @MainActor (AgentEvent.Origin?) -> Bool
+    private let markWaiting: @MainActor (AgentEvent.Origin?) -> Void
     private var desk = AgentDesk()
     private var observer: NSObjectProtocol?
     private var commandObserver: NSObjectProtocol?
@@ -16,9 +17,11 @@ public final class AgentListener {
     public init(
         performer: Performer, settings: Settings, visitors: Visitors? = nil,
         openLink: (@MainActor (URL, String) -> Void)? = nil,
-        goTo: (@MainActor (AgentEvent.Origin?) -> Bool)? = nil
+        goTo: (@MainActor (AgentEvent.Origin?) -> Bool)? = nil,
+        markWaiting: (@MainActor (AgentEvent.Origin?) -> Void)? = nil
     ) {
         self.goTo = goTo ?? { AgentApp.goTo($0) }
+        self.markWaiting = markWaiting ?? { RexApp.markWaiting($0?.rexBlock) }
         self.performer = performer
         self.settings = settings
         self.visitors = visitors
@@ -40,15 +43,23 @@ public final class AgentListener {
 
     /// Something an agent asked him to say, act out, or come and tell you.
     public func handle(_ command: DesklingCommand, at now: Date = Date()) {
-        if visitors?.handle(command) == true { return }
-        apply(desk.handle(command, at: now, speaks: settings.agentsCanSpeak, alerts: settings.alertsForAgents))
+        if visitors?.handle(command) == true {
+            if command.action == .alert, settings.agentsCanSpeak, settings.alertsForAgents { markWaiting(command.origin) }
+            return
+        }
+        let reactions = desk.handle(command, at: now, speaks: settings.agentsCanSpeak, alerts: settings.alertsForAgents)
+        if command.action == .alert, !reactions.isEmpty { markWaiting(command.origin) }
+        apply(reactions)
     }
 
     /// The sessions waiting on you, longest-waiting first, for the menu.
     public var waiting: [WaitingSession] { desk.waiting }
 
     public func handle(_ event: AgentEvent, at now: Date = Date()) {
-        apply(desk.handle(event, at: now, ambient: settings.reactsToAgents, alerts: settings.alertsForAgents))
+        let reactions = desk.handle(event, at: now, ambient: settings.reactsToAgents, alerts: settings.alertsForAgents)
+        // The tab says so too, where the terminal has a way to show it.
+        if event.kind == .needsInput, !reactions.isEmpty { markWaiting(event.origin) }
+        apply(reactions)
     }
 
     private func apply(_ reactions: [AgentReaction]) {
@@ -73,7 +84,7 @@ public final class AgentListener {
         } else {
             _ = goTo(session.origin)
         }
-        dismiss(session.id)
+        apply(desk.wentTo(session.id).map { [$0] } ?? [])
     }
 
     public func dismissAll() {

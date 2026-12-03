@@ -19,4 +19,28 @@ final class AgentAppTests: XCTestCase {
             XCTAssertNil(AgentApp.terminalScript(tty: bad), bad ?? "nil")
         }
     }
+
+    func testOnlyAPlainRexPaneIDIsEverPassedToRex() {
+        XCTAssertEqual(RexApp.block("block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3"), "block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3")
+        for bad in [nil, "", "block:", "01a23d38-09b0-7ae5-9755-e1d2b33e7ec3", "window:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3",
+                    "block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3 --server x", "block:shell", "-s block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3"] {
+            XCTAssertNil(RexApp.block(bad), bad ?? "nil")
+        }
+    }
+
+    func testAsksTheRexAppShowingTheSessionNotTheCLI() {
+        let list = Data(#"""
+        {"clients":[
+          {"client_id":"client:cli","info":{"kind":"cli","platform":"macos","name":"rex"}},
+          {"client_id":"client:ipad","info":{"kind":"app","platform":"ios"},"session_ids":["session:a"]},
+          {"client_id":"client:other-mac","info":{"kind":"app","platform":"macos"},"session_ids":["session:b"]},
+          {"client_id":"client:this-mac","info":{"kind":"app","platform":"macos","label":"kmini"},"session_ids":["session:b","session:a"]},
+          {"client_id":"client:bare","principal":{"kind":"peer"}}
+        ]}
+        """#.utf8)
+        XCTAssertEqual(RexApp.appClient(in: list, showing: "session:a"), "client:this-mac")
+        XCTAssertEqual(RexApp.appClient(in: list, showing: "session:z"), "client:other-mac", "any Mac app beats none")
+        XCTAssertNil(RexApp.appClient(in: Data(#"{"clients":[{"client_id":"client:cli","info":{"kind":"cli"}}]}"#.utf8), showing: "session:a"))
+        XCTAssertNil(RexApp.appClient(in: Data("not json".utf8), showing: "session:a"))
+    }
 }

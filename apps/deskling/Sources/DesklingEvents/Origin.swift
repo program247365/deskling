@@ -9,7 +9,8 @@ extension AgentEvent.Origin {
             processes: chain, bundleID: environment["__CFBundleIdentifier"],
             tty: terminalDevice(of: chain),
             // Apps opened from a Warp shell (VS Code via `code .`) inherit the variable; only Warp's own shells set TERM_PROGRAM to it.
-            focusURL: environment["TERM_PROGRAM"] == "WarpTerminal" ? environment["WARP_FOCUS_URL"] : nil)
+            focusURL: environment["TERM_PROGRAM"] == "WarpTerminal" ? environment["WARP_FOCUS_URL"] : nil,
+            rexBlock: environment["TERM_PROGRAM"] == "rex" ? environment["REX_BLOCK"] : nil)
     }
 
     var userInfo: [String: String] {
@@ -17,6 +18,7 @@ extension AgentEvent.Origin {
         info["bundleID"] = bundleID
         info["tty"] = tty
         info["focusURL"] = focusURL
+        info["rexBlock"] = rexBlock
         return info
     }
 
@@ -26,8 +28,9 @@ extension AgentEvent.Origin {
         let bundleID = info["bundleID"] as? String
         let tty = info["tty"] as? String
         let focusURL = info["focusURL"] as? String
-        guard processes != nil || bundleID != nil || tty != nil || focusURL != nil else { return nil }
-        self.init(processes: processes ?? [], bundleID: bundleID, tty: tty, focusURL: focusURL)
+        let rexBlock = info["rexBlock"] as? String
+        guard processes != nil || bundleID != nil || tty != nil || focusURL != nil || rexBlock != nil else { return nil }
+        self.init(processes: processes ?? [], bundleID: bundleID, tty: tty, focusURL: focusURL, rexBlock: rexBlock)
     }
 }
 

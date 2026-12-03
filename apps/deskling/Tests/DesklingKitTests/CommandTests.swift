@@ -292,6 +292,30 @@ final class SpeakingTests: XCTestCase {
         XCTAssertEqual(performer.alertText, "api needs you")
     }
 
+    func testAWaitingAgentsTabIsMarkedOnlyWhenHeComesToTellYou() {
+        let settings = Settings(defaults: UserDefaults(suiteName: "clawd.tests.\(UUID().uuidString)")!)
+        let window = CharacterWindow(size: CharacterSize.medium.size)
+        let performer = Performer(
+            character: Character.clawd(directory: stagedAnimations()), window: window, settings: settings,
+            visibleFrame: { CGRect(x: 0, y: 0, width: 1440, height: 900) },
+            cursorLocation: { CGPoint(x: -5000, y: -5000) }, idleTime: { 0 })
+        defer { performer.stop() }
+        var marked: [AgentEvent.Origin?] = []
+        let agents = AgentListener(performer: performer, settings: settings, markWaiting: { marked.append($0) })
+        performer.start()
+        let origin = AgentEvent.Origin(processes: [42], bundleID: nil, rexBlock: "block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3")
+
+        agents.handle(AgentEvent(agent: "claude", kind: .toolStarted, session: "s", project: "api", origin: origin))
+        agents.handle(AgentEvent(agent: "claude", kind: .needsInput, session: "s", project: "api", origin: origin))
+        agents.handle(DesklingCommand(.alert, text: "srv needs you", project: "srv", origin: origin)!)
+        XCTAssertEqual(marked, [origin, origin])
+
+        settings.alertsForAgents = false
+        agents.handle(AgentEvent(agent: "claude", kind: .needsInput, session: "t", project: "web", origin: origin))
+        agents.handle(DesklingCommand(.alert, text: "web needs you", project: "web", origin: origin)!)
+        XCTAssertEqual(marked.count, 2, "no alert, no mark")
+    }
+
     func testWordsSentWhileHeNapsWaitUntilYouAreBack() async {
         var idle = Performer.napAfter + 1
         let bubble = SpeechBubble()

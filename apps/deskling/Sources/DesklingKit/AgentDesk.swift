@@ -64,6 +64,9 @@ public struct AgentDesk {
 
     /// The sessions waiting on you, longest-waiting first.
     public private(set) var waiting: [WaitingSession] = []
+    /// Sessions a click just took you to, until they send something else. Claude Code reports one permission
+    /// prompt twice, as a PermissionRequest hook and a moment later a Notification; the second must not call you back.
+    private var answering: Set<String> = []
     private var lastAmbient: Date?
     private var lastCelebration: Date?
     private var lastSaid: Date?
@@ -75,7 +78,7 @@ public struct AgentDesk {
         var reactions: [AgentReaction] = []
 
         if event.kind == .needsInput {
-            guard alerts else { return [] }
+            guard alerts, !answering.contains(key) else { return [] }
             // Asking again keeps its place in line.
             if !waiting.contains(where: { $0.id == key }) {
                 waiting.append(WaitingSession(id: key, agent: event.agent, project: event.project, since: now, origin: event.origin))
@@ -83,6 +86,7 @@ public struct AgentDesk {
             return [.alert(alertMessage)]
         }
 
+        answering.remove(key)
         // Anything else from a waiting session means you answered it.
         if let answered = dismiss(key) { reactions.append(answered) }
         // So does a new prompt in the folder an agent sent `deskling alert` from, in case it never sends `clear`.
@@ -140,6 +144,12 @@ public struct AgentDesk {
     /// Forgets every waiting session, as when you dismiss them all from the menu.
     public mutating func dismissAll() {
         waiting.removeAll()
+    }
+
+    /// Forgets the session a click took you to, and its prompt's late repeats. Nil if it was not waiting.
+    public mutating func wentTo(_ id: String) -> AgentReaction? {
+        answering.insert(id)
+        return dismiss(id)
     }
 
     /// Forgets one waiting session. Nil if it was not waiting; otherwise the alert as it now stands.

@@ -2,7 +2,7 @@ import AppKit
 import DesklingEvents
 
 /// The app a waiting agent runs in: the terminal or editor you would switch to to answer it,
-/// and in Warp and Terminal, the very tab.
+/// and in Warp, Terminal, and Rex, the very tab.
 enum AgentApp {
     static let terminalID = "com.apple.Terminal"
 
@@ -14,6 +14,7 @@ enum AgentApp {
             NSWorkspace.shared.open(session)
             return true
         }
+        if RexApp.goTo(origin.rexBlock) { return true }
         guard let app = find(origin) else { return false }
         if Bundle(url: app)?.bundleIdentifier == terminalID, let script = terminalScript(tty: origin.tty) {
             // Through osascript, so the first time's permission prompt never holds up the character.

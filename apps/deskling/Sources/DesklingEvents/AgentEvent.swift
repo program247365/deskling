@@ -26,12 +26,15 @@ public struct AgentEvent: Equatable, Sendable {
         public let tty: String?
         /// Warp's `WARP_FOCUS_URL` for the session, e.g. "warp://session/…": opening it brings up that tab.
         public let focusURL: String?
+        /// Rex's `REX_BLOCK` for the agent's pane, e.g. "block:01a23d38-…": how Rex finds the tab.
+        public let rexBlock: String?
 
-        public init(processes: [Int32], bundleID: String?, tty: String? = nil, focusURL: String? = nil) {
+        public init(processes: [Int32], bundleID: String?, tty: String? = nil, focusURL: String? = nil, rexBlock: String? = nil) {
             self.processes = processes
             self.bundleID = bundleID
             self.tty = tty
             self.focusURL = focusURL
+            self.rexBlock = rexBlock
         }
     }
 

@@ -49,7 +49,8 @@ final class AgentEventTests: XCTestCase {
 
     func testWhereAWaitingAgentRunsRoundTripsAndIsKept() {
         let origin = AgentEvent.Origin(
-            processes: [412, 77, 9], bundleID: "com.apple.Terminal", tty: "/dev/ttys004", focusURL: "warp://session/abc")
+            processes: [412, 77, 9], bundleID: "com.apple.Terminal", tty: "/dev/ttys004", focusURL: "warp://session/abc",
+            rexBlock: "block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3")
         let event = AgentEvent(agent: "claude", kind: .needsInput, session: "a", project: "api", origin: origin)
         XCTAssertEqual(AgentEvent(userInfo: event.userInfo), event)
 
@@ -64,6 +65,27 @@ final class AgentDeskTests: XCTestCase {
 
     private func event(_ kind: AgentEvent.Kind, session: String = "s1", project: String = "clawd", tool: String? = nil) -> AgentEvent {
         AgentEvent(agent: "claude", kind: kind, session: session, project: project, tool: tool)
+    }
+
+    func testThePromptYouWereTakenToDoesNotCallYouBackForItsLateNotification() {
+        var desk = AgentDesk()
+        _ = desk.handle(event(.needsInput), at: start)
+        XCTAssertEqual(desk.wentTo("claude/s1"), .clearAlert)
+
+        // Claude Code follows its PermissionRequest hook with a permission_prompt Notification for the same prompt.
+        XCTAssertEqual(desk.handle(event(.needsInput), at: start + 2), [])
+        XCTAssertTrue(desk.waiting.isEmpty)
+
+        // Once the session moves on, its next prompt is a new one.
+        _ = desk.handle(event(.toolFinished, tool: "Bash"), at: start + 5)
+        XCTAssertEqual(desk.handle(event(.needsInput), at: start + 9), [.alert("clawd needs you")])
+    }
+
+    func testDismissingFromTheMenuDoesNotSilenceTheSession() {
+        var desk = AgentDesk()
+        _ = desk.handle(event(.needsInput), at: start)
+        _ = desk.dismiss("claude/s1")
+        XCTAssertEqual(desk.handle(event(.needsInput), at: start + 2), [.alert("clawd needs you")])
     }
 
     func testWaitingSessionsAlertUntilAnswered() {
@@ -377,6 +399,43 @@ final class ClawdHookTests: XCTestCase {
 
         XCTAssertEqual(process.terminationStatus, 0)
         XCTAssertTrue(output.fileHandleForReading.readDataToEndOfFile().isEmpty, "a hook's stdout can reach the agent")
+        wait(for: [received], timeout: 3)
+    }
+
+    func testHookInRexSendsItsPane() throws {
+        let binary = URL(fileURLWithPath: "\(#filePath)")
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(".build/debug/deskling-hook")
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: binary.path), "run swift build first")
+
+        let session = UUID().uuidString
+        let channel = "sh.kbr.deskling.tests.\(session)"
+        let received = expectation(description: "event posted")
+        let observer = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(channel), object: nil, queue: .main
+        ) { notification in
+            guard let event = AgentEvent(userInfo: notification.userInfo), event.session == session else { return }
+            XCTAssertEqual(event.origin?.rexBlock, "block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3")
+            XCTAssertNil(event.origin?.focusURL)
+            received.fulfill()
+        }
+        defer { DistributedNotificationCenter.default().removeObserver(observer) }
+
+        let process = Process()
+        process.executableURL = binary
+        process.environment = [
+            "DESKLING_EVENT_NAME": channel, "TERM_PROGRAM": "rex",
+            "REX_BLOCK": "block:01a23d38-09b0-7ae5-9755-e1d2b33e7ec3", "WARP_FOCUS_URL": "warp://session/stale",
+        ]
+        let input = Pipe()
+        process.standardInput = input
+        try process.run()
+        input.fileHandleForWriting.write(Data(
+            #"{"hook_event_name":"Notification","notification_type":"permission_prompt","session_id":"\#(session)","cwd":"/w/api"}"#.utf8))
+        try input.fileHandleForWriting.close()
+        process.waitUntilExit()
+
+        XCTAssertEqual(process.terminationStatus, 0)
         wait(for: [received], timeout: 3)
     }
 
