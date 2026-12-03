@@ -40,7 +40,7 @@ GLOWS = [
 PANEL_INSET, PANEL_GAP, PANEL_RADIUS = 10, 10, 16
 
 # The cast along the bottom, left to right, as the site's standing frames.
-LINEUP = ["octo", "minx", "clawd", "luna", "sol", "polarbear"]
+LINEUP = ["octo", "minx", "tiff", "clawd", "luna", "sol", "polarbear"]
 CAST_CELL = 3          # points per art pixel; the frames are drawn at 8 pixels per art pixel
 
 

@@ -56,9 +56,9 @@
       "blurb": "Sleepy, soft, and quietly full of phases.",
       "walkCycle": [
         0,
-        12
+        8
       ],
-      "standingFrame": 12,
+      "standingFrame": 8,
       "ready": true,
       "acts": [
         "phases",
@@ -72,9 +72,9 @@
       "blurb": "Curious about everything. Especially pumpkins.",
       "walkCycle": [
         0,
-        12
+        8
       ],
-      "standingFrame": 12,
+      "standingFrame": 8,
       "ready": false,
       "acts": [
         "curious",
@@ -124,6 +124,22 @@
       "ready": true,
       "acts": [
         "sunset",
+        "think",
+        "waving"
+      ]
+    },
+    {
+      "id": "tiff",
+      "name": "Tiff",
+      "blurb": "Stomps off in a huff, forgets why, skips back.",
+      "walkCycle": [
+        0,
+        16
+      ],
+      "standingFrame": 16,
+      "ready": false,
+      "acts": [
+        "mood",
         "think",
         "waving"
       ]

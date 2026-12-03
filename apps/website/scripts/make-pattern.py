@@ -13,10 +13,11 @@ SOURCE = os.path.join(os.path.dirname(SITE), "deskling", "characters")
 # stand.png is 220 x 148 for a 2750 x 1850 canvas: an art pixel (100 units) is 8 px, starting 36 units in.
 ART_PX, OFFSET_X, OFFSET_Y, COLUMNS, ROWS = 8, 2.88, 4.0, 27, 18
 UNIT = 2                      # pattern units per art pixel, as in the old Clawd-only pattern
-TILE = (250, 128)
-# Where each one sits in the tile (top-left, in pattern units): three evenly across the top row and two,
+TILE = (340, 128)
+# Where each one sits in the tile (top-left, in pattern units): four evenly across the top row and three,
 # offset, across the bottom, so the repeat has no gaps.
-PLACES = {"clawd": (12, 10), "minx": (112, 12), "luna": (212, 10), "octo": (40, 66), "sol": (167, 68)}
+PLACES = {"clawd": (12, 10), "minx": (97, 12), "luna": (182, 10), "octo": (267, 10),
+          "sol": (55, 68), "polarbear": (140, 70), "tiff": (225, 66)}
 NEAR_BLACK = [(0x14, 0x14, 0x13)]
 
 
