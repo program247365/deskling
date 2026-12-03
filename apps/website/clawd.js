@@ -225,13 +225,13 @@
   const unlessInterrupted = loading => Promise.race([loading, interrupted().then(() => null)]);
 
   // The app's launch entrance, on page load: he drops in under a spotlight, lands, waves once,
-  // the light fades, and only then does he start walking.
-  async function entrance(walking, mine) {
+  // the light fades, and only then does he start walking. `from` is how high above the floor the fall starts.
+  async function entrance(walking, mine, from = innerHeight) {
     const spotlight = document.getElementById('spotlight');
     const waving = fetchAct('waving');
     x = Math.round(maxX() / 2);
     dir = 1;
-    lift = innerHeight;
+    lift = from;
     place();
     show(walking, { still: character.standingFrame });
     if (spotlight) {
@@ -277,15 +277,19 @@
   async function exit(walking) {
     const mine = generation;
     const spotlight = document.getElementById('spotlight');
-    const waving = fetchAct('waving');
+    fetchAct('waving'); // starts the download while they walk
     const centre = Math.round(maxX() / 2);
     if (spotlight) {
       spotlight.style.left = `${centre + width() / 2}px`;
       spotlight.dataset.on = '';
     }
 
+    // Still falling in through the light: they go straight back up from there.
+    const midair = lift > 0 && x === centre;
+    if (!midair) backToFloor(); // mid-teleport, say
+
     const approach = width() * EXIT_APPROACH;
-    if (Math.abs(x - centre) > approach) {
+    if (!midair && Math.abs(x - centre) > approach) {
       await pop(false);
       if (generation !== mine) return false;
       x = Math.min(Math.max(x < centre ? centre - approach : centre + approach, 0), maxX());
@@ -300,7 +304,8 @@
 
     dir = 1;
     place();
-    const wave = await unlessInterrupted(waving);
+    // Asked for again: if they were mid-wave when Hide came, walking let that player go.
+    const wave = midair ? null : await unlessInterrupted(fetchAct('waving'));
     if (generation !== mine) return false;
     if (wave) {
       announce('waving');
@@ -315,6 +320,7 @@
     show(walking, { still: character.standingFrame });
 
     const gone = innerHeight;
+    const from = lift;
     await Promise.race([
       new Promise(resolve => {
         let rising = 0;
@@ -323,7 +329,7 @@
           if (generation !== mine) { resolve(); return; }
           rising += Math.min(now - last, 50) / 1000;
           last = now;
-          lift = Math.min(gone, 0.5 * GRAVITY * rising * rising);
+          lift = Math.min(gone, from + 0.5 * GRAVITY * rising * rising);
           place();
           if (lift >= gone) resolve(); else requestAnimationFrame(step);
         }
@@ -346,11 +352,14 @@
   async function run(walking, mySession) {
     await entrance(walking, mySession);
     let returning = false; // shown again after being hidden: they come back down through the light
+    let returnFrom = innerHeight;
     for (;;) {
       if (mySession !== session) return;
       if (leaving) {
         const gone = await exit(walking);
         if (mySession !== session) return;
+        // Show after they'd started to rise: they fall back from where they are, through the light.
+        if (!gone && !leaving && lift > 0) { returning = true; returnFrom = lift; continue; }
         const spotlight = document.getElementById('spotlight');
         if (spotlight) delete spotlight.dataset.on;
         if (gone && leaving) {
@@ -359,11 +368,11 @@
         }
         continue;
       }
-      if (root.hasAttribute('data-hidden')) { returning = true; await interrupted(); continue; }
+      if (root.hasAttribute('data-hidden')) { returning = true; returnFrom = innerHeight; await interrupted(); continue; }
       if (returning) {
         returning = false;
         walksFirst = true;
-        await entrance(walking, mySession);
+        await entrance(walking, mySession, returnFrom);
         continue;
       }
       const mine = generation;
