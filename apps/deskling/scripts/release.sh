@@ -75,8 +75,9 @@ tiffutil -cathidpicheck Resources/dmg/background.png Resources/dmg/background@2x
 rm -f "$DMG"
 hdiutil create -volname Deskling -srcfolder "$staging" -fs HFS+ -format UDRW -quiet "$writable"
 mount="$(hdiutil attach "$writable" -readwrite -noverify -noautoopen | awk -F'\t' '/\/Volumes\// {print $NF}')"
-# Window bounds are {left, top, right, bottom} on screen; 660 x 400 is the background's size in
-# points. Positions are icon centres, matching LAYOUT in scripts/dmg-background.py.
+# Window bounds are {left, top, right, bottom} on screen and include the title bar (32 points on
+# macOS 26 and later, 28 before), so the window is 660 x 432 to show all of the 660 x 400 background.
+# Positions are icon centres, matching LAYOUT in scripts/dmg-background.py.
 osascript <<'APPLESCRIPT'
 tell application "Finder"
     tell disk "Deskling"
@@ -84,14 +85,14 @@ tell application "Finder"
         set current view of container window to icon view
         set toolbar visible of container window to false
         set statusbar visible of container window to false
-        set bounds of container window to {200, 120, 860, 520}
+        set bounds of container window to {200, 120, 860, 552}
         set viewOptions to icon view options of container window
         set arrangement of viewOptions to not arranged
         set icon size of viewOptions to 128
         set text size of viewOptions to 13
         set background picture of viewOptions to file ".background:background.tiff"
-        set position of item "Deskling.app" of container window to {170, 268}
-        set position of item "Applications" of container window to {490, 268}
+        set position of item "Deskling.app" of container window to {168, 170}
+        set position of item "Applications" of container window to {492, 170}
         close
         open
         update without registering applications
