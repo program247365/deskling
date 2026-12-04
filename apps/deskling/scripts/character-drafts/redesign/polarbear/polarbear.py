@@ -167,7 +167,7 @@ HEAD_X, HEAD_Y = 17, 5
 
 # Legs run from under the torso to the floor. A planted leg slants from hip to paw; a lifted leg bends, the
 # paw tucked back under the knee, and keeps its full thickness. Near legs mid tone, far legs shadow tone.
-NEAR_LEG = ("SWWS", "DWWSD")    # shaft row, paw row; the back column in shadow so the leg holds on white
+NEAR_LEG = ("SWSD", "SWSDD")    # shaft row, paw row: lit off-centre, dark front edge, so it reads round, not outlined
 FAR_LEG = ("SSD", "SSDD")
 LEGS = {"NH": (2, True), "FH": (6, False), "FF": (10, False), "NF": (13, True)}  # left column at rest
 

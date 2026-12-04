@@ -32,7 +32,7 @@ PALETTE = {
     "S": "#e8701f",  # shadow: orange (also the near arm and far leg)
     "D": "#c23d1f",  # deep shadow: red-orange rim at the bottom right (also the far arm)
     "R": "#f7a928",  # rays: the body gold, so they hold up on a white desktop; 1px off the disc
-    "o": "#f08a1e",  # near leg: mid orange
+    "o": "#f08a1e",  # near leg and near arm: mid orange
     "K": "#131414",  # eyes (icon holes) and open mouths: the cast's near-black
     "m": "#8a2a16",  # mouth and brows: dark red-brown, so only the eyes punch through in the icon
     "r": "#e8483a",  # tongue
@@ -47,12 +47,12 @@ DISC = """
 .LHHLLLLMM.
 LLHLLLLLMMS
 LLLLLLLMMMS
-LLLLLLMMMMS
-MLLLLMMMMSS
-MMMMMMMMSSD
-.MMMMMMSSD.
-..SMMSSSD..
-...SSSDD...
+LLLLLLLLMMS
+MLLLLLLLMSS
+MMLLLLLMMSD
+.MMMMMMMSD.
+..MMMMSSD..
+...SSDDD...
 """
 SQUASH = """
 ....LLLLM....
@@ -150,7 +150,7 @@ def frame(body="round", dx=0, dy=0, face="smile", rays="A", ray_len=2, ray_lag=0
         "fwd":  [(0, 0), (1, 0), (2, 1), (3, 1)],
         "back": [(0, 0), (0, 1), (0, 2), (-1, 3), (0, 3)],
     }
-    for pose, sx, sign, col in ((far_arm, left, -1, "D"), (near_arm, right, 1, "S")):
+    for pose, sx, sign, col in ((far_arm, left, -1, "D"), (near_arm, right, 1, "o")):
         offsets = NEAR_ARMS.get(pose, ARMS[pose])
         for ax, ay in offsets:
             arm_px[(sx + sign * ax, sy + ay)] = col
