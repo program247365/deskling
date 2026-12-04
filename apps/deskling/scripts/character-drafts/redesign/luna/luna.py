@@ -1,4 +1,4 @@
-"""Luna redesign draft: a sleepy little moon in a nightcap.
+"""Luna redesign draft: a sleepy little crescent moon in a nightcap.
 
     python3 -I luna.py              # writes out/1x/NNN.png, out/manifest.json, contact sheets
     python3 -I luna.py --aseprite   # also builds luna.aseprite next to this file
@@ -48,14 +48,22 @@ def freeze(g):
 
 # ---------------------------------------------------------------- the moon
 CX, CY, R = 14.5, 8.5, 6.5  # stand disc: x 8..20, y 2..14, a true 13px circle
-HOT = (-0.30, -0.33)        # light hotspot, upper left but clear of the cap cuff, in disc-normalised units
+HOT = (0.10, -0.40)         # light hotspot, upper left of the crescent, in disc-normalised units
+# The crescent: a second circle bites the back of the disc; the bitten part stays in shadow.
+BITE = (-0.7, -0.05, 0.8)   # centre and radius, in disc-normalised units
 
 def norm(x, y, cx, cy, rx, ry):
     return (x + .5 - cx) / rx, (y + .5 - cy) / ry
 
-def inside(x, y, cx, cy, rx, ry):
+def full(x, y, cx, cy, rx, ry):
     nx, ny = norm(x, y, cx, cy, rx, ry)
     return nx * nx + ny * ny <= 1.0
+
+def inside(x, y, cx, cy, rx, ry):
+    """The lit crescent: the disc less the bite."""
+    nx, ny = norm(x, y, cx, cy, rx, ry)
+    bx, by, br = BITE
+    return full(x, y, cx, cy, rx, ry) and (nx - bx) ** 2 + (ny - by) ** 2 > br * br
 
 def tone(nx, ny):
     """Concentric bands round the hotspot: the shadow is a crescent hugging the lower right."""
@@ -67,6 +75,9 @@ def disc(g, cx, cy, rx, ry, shadow=None):
     for y in range(H):
         for x in range(W):
             if not inside(x, y, cx, cy, rx, ry):
+                if full(x, y, cx, cy, rx, ry) and g[y][x] == ".":  # the unlit part, darker at its rim
+                    rim = not all(full(x + i, y + j, cx, cy, rx, ry) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                    g[y][x] = "s" if rim else "S"
                 continue
             nx, ny = norm(x, y, cx, cy, rx, ry)
             ch = tone(nx, ny)
@@ -74,11 +85,11 @@ def disc(g, cx, cy, rx, ry, shadow=None):
                 ch = ("s" if ch in "DS" else "S") if shadow(nx, ny) else ch.replace("H", "L")
             g[y][x] = ch
 
-# craters: soft mid-tone dents in the lit half, away from the face
-# Three craters on the lit side, clear of the eyes: a big one upper-left, a medium one
-# lower-left and a 1px pit near the top. Each is a D core with an M rim on its lit (upper-left) side.
+# craters: soft mid-tone dents on the lit crescent, away from the face
+# Three craters, clear of the eyes: a big one over the eyes, a medium one low on the inner
+# curve and a 1px pit near the top (under the cap when standing). Each is a D core with an M rim on its lit (upper-left) side.
 # Offsets from the disc centre pixel; drawn after the shading so nothing paints over them.
-CRATERS = [(-6, -2, [".MM", "MDD"]), (-3, 2, ["M.", "DD"]), (1, -5, ["D"])]
+CRATERS = [(1, -4, [".MM", "MDD"]), (0, 4, ["M.", "DD"]), (4, -6, ["D"])]
 
 def craters(g, cx, cy, rx, ry):
     for ox, oy, art in CRATERS:
@@ -90,7 +101,7 @@ def craters(g, cx, cy, rx, ry):
 
 # ---------------------------------------------------------------- face
 def face(g, cx, cy, kind, night=False):
-    ex, ey = int(cx) - 1, int(cy)  # back eye; front eye at +3, in the lit part of the disc
+    ex, ey = int(cx) + 2, int(cy)  # back eye; front eye at +3, on the thick of the crescent
     lid = "s" if night else "M"
     if kind == "sleepy":       # heavy lids: a shade pixel over each eye
         for x in (ex, ex + 3):
@@ -135,11 +146,12 @@ CAP = [
 ]
 POM = [".Y.", "YYY", ".Y."]
 POM_X, POM_Y = 1, 3
+CAP_DX = 3  # the cap sits on the top horn
 
 def cap(g, dx, dy, pom_dx=0, pom_dy=0):
     dy = max(dy, 0)  # never off the top of the canvas: at the top of a jump the cap presses down
-    stamp(g, POM, POM_X + dx + pom_dx, POM_Y + dy + pom_dy)
-    stamp(g, CAP, dx, dy)
+    stamp(g, POM, POM_X + CAP_DX + dx + pom_dx, POM_Y + dy + pom_dy)
+    stamp(g, CAP, CAP_DX + dx, dy)
 
 # ---------------------------------------------------------------- limbs
 NEAR_HIP, FAR_HIP = 16, 13
@@ -200,7 +212,9 @@ def luna(dx=0, dy=0, rx=R, ry=R, face_kind="sleepy", near=None, far=None,
     near_hip = near[2] if len(near) > 2 else NEAR_HIP
     leg(g, far_hip + dx, bottom, far[0], far[1], False, night)
     leg(g, near_hip + dx, bottom, near[0], near[1], True, night)
-    arm(g, int(cx - rx) - 1, int(cy) + 1, arms[0], False, night)
+    back_y = int(cy) + 1  # the back arm comes out of the hollow of the crescent
+    back_x = next(x for x in range(W) if inside(x, back_y, cx, cy, rx, ry)) - 1
+    arm(g, back_x, back_y, arms[0], False, night)
     disc(g, cx, cy, rx, ry, shadow)
     craters(g, cx, cy, rx, ry)
     lift = R - ry
