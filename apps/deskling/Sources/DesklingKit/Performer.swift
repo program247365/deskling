@@ -283,7 +283,7 @@ public final class Performer {
         bubble.hide()
     }
 
-    /// Comes to the middle of the floor and waves with `text` over his head until `clearAlert()`.
+    /// Comes to the middle of the nearer half of the floor and waves with `text` over his head until `clearAlert()`.
     public func alert(_ text: String) {
         alertText = text
         switch mode {
@@ -557,7 +557,7 @@ public final class Performer {
         window.facing = direction
     }
 
-    /// Hurries to the middle of the floor of the screen you are using and waves until the alert is
+    /// Hurries to the middle of the nearer half of the floor of the screen you are using and waves until the alert is
     /// cleared or replaced. If you move to another screen, he follows.
     private func waveForAttention() async {
         mode = .alerting
@@ -580,7 +580,7 @@ public final class Performer {
         }
     }
 
-    /// Pops over to the middle of the floor of `frame` (his own screen when nil), or beside whoever is already
+    /// Pops over to the middle of the nearer half of the floor of `frame` (his own screen when nil), or beside whoever is already
     /// there. Once there he stays put, unless you move to another screen or someone ends up where he stands.
     /// True if he moved.
     private func comeToAlertSpot(of frame: CGRect?, justArrived: Bool) async -> Bool {
@@ -643,14 +643,17 @@ public final class Performer {
             from: offset - room.lowerBound, facing: facing, maxX: room.upperBound - room.lowerBound, using: &rng)
     }
 
-    /// Where he waves from on `stage`: the middle, or as near it as he can stand without being in front of anyone.
+    /// Where he waves from on `stage`: the middle of the half of the floor he is nearer, so he is clear of what
+    /// sits at the bottom middle of the screen. He joins whoever is already there, without standing in front of them.
     private func alertSpot(on stage: Stage) -> CGFloat {
-        freeSpot(near: stage.maxX / 2, on: stage)
+        let others = floor?.spans(except: self, on: stage.visibleFrame) ?? []
+        let near = others.first.map { ($0.lowerBound + $0.upperBound) / 2 } ?? window.frame.midX
+        return freeSpot(near: stage.alertOffset(near: near), on: stage)
     }
 
     // MARK: Visiting
 
-    /// Drops in as a visitor at the middle of the screen, beside whoever is already there, and waves with `text` until `leave()`.
+    /// Drops in as a visitor at the middle of one half of the floor, beside whoever is already there, and waves with `text` until `leave()`.
     /// For a character called on by a command, not the one who lives on the desktop.
     public func visit(saying text: String) {
         alertText = text

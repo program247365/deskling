@@ -1,7 +1,7 @@
 import DesklingEvents
 import Foundation
 
-/// Characters called on by name for an alert, as `deskling alert --character nook`. Each drops in at the middle
+/// Characters called on by name for an alert, as `deskling alert --character nook`. Each drops in at the middle of one half of the floor
 /// of the screen, beside anyone already waving there, waves until the alert is cleared or you click them, then leaves.
 /// The one who lives there carries on as usual, so agents can still talk through them.
 @MainActor

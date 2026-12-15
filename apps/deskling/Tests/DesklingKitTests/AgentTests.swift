@@ -323,14 +323,15 @@ final class PerformerAgentTests: XCTestCase {
         XCTAssertNil(window.onClick)
     }
 
-    func testAlertBringsHimToTheMiddleUntilCleared() async throws {
+    func testAlertBringsHimToTheMiddleOfTheNearerHalfUntilCleared() async throws {
         let (performer, window) = makePerformer()
         defer { performer.stop() }
         performer.start()
         performer.alert("clawd needs you")
         try await Task.sleep(for: .milliseconds(700))
 
-        XCTAssertEqual(window.frame.midX, screen.midX, accuracy: 2)
+        // He starts by the left edge, so he takes the left half and leaves the bottom middle clear.
+        XCTAssertEqual(window.frame.midX, screen.minX + screen.width / 4, accuracy: 2)
         XCTAssertEqual(performer.alertText, "clawd needs you")
 
         performer.clearAlert()

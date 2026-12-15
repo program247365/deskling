@@ -178,12 +178,13 @@ final class VisitorTests: XCTestCase {
         scene.listener.handle(DesklingCommand(.alert, text: "api needs you", project: "api")!)
         scene.listener.handle(alert(as: "nook"))
 
-        // Both settle at the middle of the screen, side by side.
+        // Both settle in the left half, where the host was, side by side and clear of the bottom middle.
         let settled = await eventually {
             let spans = scene.floor.spans(except: nil, on: self.screen)
             guard spans.count == 2, !self.overlaps(spans) else { return false }
             let gap = max(spans[0].lowerBound, spans[1].lowerBound) - min(spans[0].upperBound, spans[1].upperBound)
-            return gap < 40 && abs((spans[0].lowerBound + spans[1].upperBound) / 2 - self.screen.midX) < 300
+            // The host starts within a step of his spot and stays put, so they are neighbours, not shoulder to shoulder.
+            return gap < CharacterSize.medium.width && max(spans[0].upperBound, spans[1].upperBound) < self.screen.midX
         }
         XCTAssertTrue(settled, "\(scene.floor.spans(except: nil, on: screen))")
     }

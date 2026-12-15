@@ -38,6 +38,15 @@ public struct Stage: Equatable {
         CGPoint(x: visibleFrame.minX + min(max(offset, 0), maxX), y: floorY)
     }
 
+    /// Where he waves for your attention: the middle of the left or right half of the floor, whichever
+    /// screen position `x` is in. The bottom middle of the screen is where other things tend to sit,
+    /// but if he is standing right there already, as after dropping in, he stays.
+    public func alertOffset(near x: CGFloat) -> CGFloat {
+        if abs(x - visibleFrame.midX) < 1 { return maxX / 2 }
+        let quarter: CGFloat = x < visibleFrame.midX ? 0.25 : 0.75
+        return min(max(visibleFrame.width * quarter - size.width / 2, 0), maxX)
+    }
+
     /// Where his launch entrance begins: just above the usable area, over the same spot on the floor.
     public func entranceOrigin(x offset: CGFloat) -> CGPoint {
         CGPoint(x: floorOrigin(x: offset).x, y: visibleFrame.maxY)

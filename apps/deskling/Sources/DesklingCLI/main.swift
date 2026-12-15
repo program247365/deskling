@@ -108,7 +108,7 @@ enum MCPServer {
         ],
         [
             "name": "alert",
-            "description": "Have the Deskling come to the middle of the user's screen and wave with a message until they respond. Clicking it takes them to this agent's terminal. Only for when you are blocked on the user; call clear once they have answered, if your own hooks do not already tell Deskling.",
+            "description": "Have the Deskling come to the bottom of the user's screen, left or right of the middle, and wave with a message until they respond. Clicking it takes them to this agent's terminal. Only for when you are blocked on the user; call clear once they have answered, if your own hooks do not already tell Deskling.",
             "inputSchema": schema(["text": textSchema, "character": characterSchema], required: ["text"]),
         ],
         [

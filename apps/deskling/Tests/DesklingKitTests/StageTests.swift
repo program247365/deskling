@@ -20,6 +20,19 @@ final class StageTests: XCTestCase {
         XCTAssertEqual(stage.floorOrigin(x: 0).x, 80)
     }
 
+    func testHeWavesFromTheMiddleOfTheHalfOfTheFloorHeIsNearer() {
+        let frame = CGRect(x: 80, y: 70, width: 1432, height: 870)
+        let stage = Stage(visibleFrame: frame, size: CharacterSize.medium.size)
+        XCTAssertEqual(stage.alertOffset(near: frame.midX), stage.maxX / 2, "already at the middle, he stays there")
+        let left = stage.floorOrigin(x: stage.alertOffset(near: frame.midX - 1)).x + stage.size.width / 2
+        let right = stage.floorOrigin(x: stage.alertOffset(near: frame.midX + 1)).x + stage.size.width / 2
+        XCTAssertEqual(left, frame.minX + frame.width / 4, accuracy: 0.001)
+        XCTAssertEqual(right, frame.minX + frame.width * 3 / 4, accuracy: 0.001)
+        // Coming from another screen, he takes the half on the side he came from.
+        XCTAssertEqual(stage.alertOffset(near: -500), stage.alertOffset(near: frame.midX - 1))
+        XCTAssertEqual(stage.alertOffset(near: 5000), stage.alertOffset(near: frame.midX + 1))
+    }
+
     func testEntranceStartsJustAboveTheUsableAreaOverTheSameSpotOnTheFloor() {
         let frame = CGRect(x: 80, y: 70, width: 1432, height: 870)
         let stage = Stage(visibleFrame: frame, size: CharacterSize.medium.size)
