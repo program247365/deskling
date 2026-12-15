@@ -87,6 +87,12 @@ public final class Settings {
         set { defaults.set(newValue, forKey: "lastRunVersion") }
     }
 
+    /// Who was on the desktop when an update relaunched the app, for `Resume`.
+    var resumeData: Data? {
+        get { defaults.data(forKey: "resumeAfterUpdate") }
+        set { defaults.set(newValue, forKey: "resumeAfterUpdate") }
+    }
+
     /// Sites an alert may open when you click it, as "https://host:4648", added the first time you choose Always Allow.
     public var allowedLinkSites: [String] {
         get { defaults.stringArray(forKey: "allowedLinkSites") ?? [] }

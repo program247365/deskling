@@ -55,6 +55,12 @@ public final class AgentListener {
     /// The sessions waiting on you, longest-waiting first, for the menu.
     public var waiting: [WaitingSession] { desk.waiting }
 
+    /// Goes back to waving for the sessions that were waiting before an update relaunched the app.
+    public func restore(_ sessions: [WaitingSession]) {
+        guard settings.alertsForAgents else { return }
+        apply(desk.restore(sessions).map { [$0] } ?? [])
+    }
+
     public func handle(_ event: AgentEvent, at now: Date = Date()) {
         let reactions = desk.handle(event, at: now, ambient: settings.reactsToAgents, alerts: settings.alertsForAgents)
         // The tab says so too, where the terminal has a way to show it.

@@ -98,6 +98,9 @@ public final class Performer {
     }
     /// Called when he is shown or hidden, so the menubar icon can follow.
     public var onShownChange: (() -> Void)?
+    /// Set when he comes back to where he stood before an update: his next alert leaves him there
+    /// instead of hurrying him to the usual spot.
+    private var holdsPlace = false
     /// After the entrance his first move is a walk from where he landed, never a teleport.
     private var mustWalkNext = false
     /// What he is telling you while an agent waits on you; he keeps waving until it is cleared.
@@ -189,7 +192,8 @@ public final class Performer {
 
     /// Places him on the floor and begins the routine. Does nothing if already running.
     /// With `entrance`, he first drops in from the top of the screen, waving: at launch, and when shown from the menu.
-    public func start(entrance: Bool = false) {
+    /// He lands in the middle, or at `place` if that is on his floor, as after an update.
+    public func start(entrance: Bool = false, at place: Place? = nil) {
         wantsVisible = true
         startCursorWatch()
         // Asked back while on his way out: he stays, wherever on the floor he had got to.
@@ -197,12 +201,22 @@ public final class Performer {
         guard loop == nil, let stage = placeOnFloor() else { return }
         if entrance {
             // Above the screen before the window appears, so he is never seen standing on the floor first.
-            offset = stage.maxX / 2
+            offset = resume(place, on: stage) ?? stage.maxX / 2
             moveTo(stage.entranceOrigin(x: offset))
             mode = .entrance
         }
         window.show()
         loop = Task { [weak self] in await self?.begin(on: stage, entrance: entrance) }
+    }
+
+    /// Where he stands now, to come back to after an update.
+    public var place: Place? { stage.map { Place(screen: $0.visibleFrame, offset: offset) } }
+
+    /// How far along `stage`'s floor `place` is, if it is on that floor at all.
+    private func resume(_ place: Place?, on stage: Stage) -> CGFloat? {
+        guard let place, place.screen == stage.visibleFrame else { return nil }
+        holdsPlace = true
+        return min(max(place.offset, 0), stage.maxX)
     }
 
     public func stop() {
@@ -398,8 +412,10 @@ public final class Performer {
 
     /// The alert if an agent is waiting on you, then anything he has to tell you, otherwise the routine.
     private func carryOn(on stage: Stage) async {
+        let holdsPlace = holdsPlace
+        self.holdsPlace = false
         if alertText != nil, settings.alertsForAgents {
-            await waveForAttention()
+            await waveForAttention(holdingPlace: holdsPlace)
         } else if !heldWords.isEmpty {
             await sayHeldWords()
             if !Task.isCancelled { await routine(on: stage) }
@@ -558,14 +574,15 @@ public final class Performer {
     }
 
     /// Hurries to the middle of the nearer half of the floor of the screen you are using and waves until the alert is
-    /// cleared or replaced. If you move to another screen, he follows.
-    private func waveForAttention() async {
+    /// cleared or replaced. If you move to another screen, he follows. `holdingPlace` when he is back where he
+    /// stood before an update: he waves from there.
+    private func waveForAttention(holdingPlace: Bool = false) async {
         mode = .alerting
         guard let walking = loadWalking() else { return }
         let waving = catalog.load("waving")
         var saidIt = false
         while !Task.isCancelled {
-            let moved = await comeToAlertSpot(of: alertFrame(), justArrived: !saidIt)
+            let moved = await comeToAlertSpot(of: alertFrame(), justArrived: !saidIt && !holdingPlace)
             if Task.isCancelled { return }
             if moved || !saidIt {
                 face(.right)
@@ -654,13 +671,14 @@ public final class Performer {
     // MARK: Visiting
 
     /// Drops in as a visitor at the middle of one half of the floor, beside whoever is already there, and waves with `text` until `leave()`.
-    /// For a character called on by a command, not the one who lives on the desktop.
-    public func visit(saying text: String) {
+    /// For a character called on by a command, not the one who lives on the desktop. After an update they
+    /// drop in at `place`, where they stood before it.
+    public func visit(saying text: String, at place: Place? = nil) {
         alertText = text
         wantsVisible = true
         startCursorWatch()
         guard loop == nil, let stage = placeOnFloor() else { return }
-        offset = alertSpot(on: stage)
+        offset = resume(place, on: stage) ?? alertSpot(on: stage)
         moveTo(stage.entranceOrigin(x: offset))
         mode = .entrance
         window.show()

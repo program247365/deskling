@@ -20,6 +20,9 @@ public final class Updater: NSObject {
     /// The offer he is making, and Sparkle's reply to it, until you answer or it lapses.
     private var offer: (version: String, announcement: Performer.Announcement, answer: (SPUUserUpdateChoice) -> Void)?
 
+    /// Called when an update is about to quit the app and start the new one, so what is on screen can be saved.
+    public var onRelaunching: (() -> Void)?
+
     /// Each line of an update's notes is said in turn, so they stay short; longer ones are cut off.
     static let longestLine = 40
     static let mostLines = 3
@@ -185,11 +188,14 @@ extension Updater: SPUUserDriver {
     public func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         // You already said yes when you clicked.
         performer.updateAnnouncement("Installing…")
+        onRelaunching?()
         reply(.install)
     }
 
     public func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void) {
         performer.updateAnnouncement("See you in a sec!")
+        // Again, in case someone came or went while it installed.
+        onRelaunching?()
     }
 
     public func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {

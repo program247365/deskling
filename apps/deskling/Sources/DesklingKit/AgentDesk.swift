@@ -13,7 +13,7 @@ public enum AgentReaction: Equatable {
 }
 
 /// One agent session that is waiting on you.
-public struct WaitingSession: Equatable, Identifiable {
+public struct WaitingSession: Equatable, Identifiable, Codable {
     /// The agent and session, e.g. "claude/0b1c…".
     public let id: String
     public let agent: String
@@ -139,6 +139,12 @@ public struct AgentDesk {
         case .clear:
             return dismiss(key).map { [$0] } ?? []
         }
+    }
+
+    /// Takes up the sessions that were waiting before an update relaunched the app. Nil if there were none.
+    public mutating func restore(_ sessions: [WaitingSession]) -> AgentReaction? {
+        waiting = sessions
+        return waiting.isEmpty ? nil : .alert(alertMessage)
     }
 
     /// Forgets every waiting session, as when you dismiss them all from the menu.

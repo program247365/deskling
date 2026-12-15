@@ -80,6 +80,26 @@ public final class Visitors {
         for project in guests.keys { dismiss(project) }
     }
 
+    /// Everyone visiting, with what they are saying and where they stand, to bring back after an update.
+    public var resumable: [Resume.Visitor] {
+        guests.sorted { $0.key < $1.key }.compactMap { project, guest in
+            guard let text = guest.performer.alertText else { return nil }
+            return Resume.Visitor(
+                project: project, characterID: guest.performer.characterID, text: text,
+                origin: guest.origin, link: guest.link, place: guest.performer.place)
+        }
+    }
+
+    /// Brings back the visitors an update sent away, each to where they stood if that screen is still there.
+    public func restore(_ saved: [Resume.Visitor], screens: [CGRect]) {
+        guard settings.agentsCanSpeak, settings.alertsForAgents, host.isShown else { return }
+        for visitor in saved where guests[visitor.project] == nil {
+            guard let character = roster.characters.first(where: { $0.id == visitor.characterID }) else { continue }
+            let place = visitor.place.flatMap { screens.contains($0.screen) ? $0 : nil }
+            arrive(character, for: visitor.project, saying: visitor.text, origin: visitor.origin, link: visitor.link, at: place)
+        }
+    }
+
     /// After a screen change: each visitor finds their place again.
     public func refresh() {
         for guest in guests.values { guest.performer.refresh() }
@@ -98,14 +118,15 @@ public final class Visitors {
     }
 
     private func arrive(
-        _ character: Character, for project: String, saying text: String, origin: AgentEvent.Origin?, link: URL?
+        _ character: Character, for project: String, saying text: String, origin: AgentEvent.Origin?, link: URL?,
+        at place: Place? = nil
     ) {
-        let screen = alertFrame()
+        let screen = place?.screen ?? alertFrame()
         let performer = Performer(
             character: character, window: makeWindow(), settings: settings,
             visibleFrame: { screen }, alertFrame: alertFrame, floor: floor)
         performer.onAlertClick = { [weak self] in self?.click(project) }
         guests[project] = Guest(performer: performer, origin: origin, link: link)
-        performer.visit(saying: text)
+        performer.visit(saying: text, at: place)
     }
 }

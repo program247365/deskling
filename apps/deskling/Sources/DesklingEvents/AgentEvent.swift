@@ -18,7 +18,7 @@ public struct AgentEvent: Equatable, Sendable {
 
     /// The processes the hook ran under, nearest first, and the app the agent's shell was started from.
     /// Enough for the app to find the terminal or editor; nothing about what the agent is doing.
-    public struct Origin: Equatable, Sendable {
+    public struct Origin: Equatable, Sendable, Codable {
         public let processes: [Int32]
         /// macOS's `__CFBundleIdentifier` for the shell, e.g. "com.apple.Terminal". Survives tmux, which breaks the process chain.
         public let bundleID: String?
