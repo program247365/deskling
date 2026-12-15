@@ -6,3 +6,4 @@ dist/
 .env*
 .vm/
 scripts/vm/soak/Package.resolved
+.impeccable/
